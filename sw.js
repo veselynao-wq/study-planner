@@ -4,8 +4,10 @@ self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
-  const key = e.request.mode === 'navigate' ? './' : e.request;
-  e.respondWith(fetch(e.request).then((r) => {
+  if (e.request.url.includes('version.json')) return; // только из сети
+  const page = e.request.mode === 'navigate', key = page ? './' : e.request;
+  // Страницу всегда сверяем с сервером: иначе браузер мог бы показать прежнюю версию из своего кэша
+  e.respondWith((page ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request)).then((r) => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(key, copy))); }
     return r;
   }).catch(() => caches.open(CACHE).then((c) => c.match(key)).then((r) => r || Response.error())));
